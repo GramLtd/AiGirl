@@ -111,6 +111,9 @@ voice_mode: dict[int, bool] = defaultdict(bool)  # отвечать голосо
 last_activity: dict[int, float] = {}   # когда было последнее сообщение (любое)
 next_ping: dict[int, float] = {}       # когда она напишет первой
 proactive_on: dict[int, bool] = defaultdict(lambda: True)
+profile: dict[int, str] = defaultdict(str)   # чему научилась о собеседнике
+msg_count: dict[int, int] = defaultdict(int)
+LEARN_EVERY = int(os.getenv("LEARN_EVERY", "10"))
 
 
 def schedule_ping(uid: int):
@@ -126,8 +129,10 @@ def save_state():
             "last": last_activity.get(uid, 0),
             "next": next_ping.get(uid, 0),
             "proactive": proactive_on[uid],
+            "profile": profile[uid],
+            "count": msg_count[uid],
         }
-        for uid in set(history) | set(last_activity)
+        for uid in set(history) | set(last_activity) | set(profile)
     }
     tmp = STATE_FILE.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
@@ -144,6 +149,8 @@ def load_state():
         last_activity[uid] = d.get("last", 0)
         next_ping[uid] = d.get("next", 0)
         proactive_on[uid] = d.get("proactive", True)
+        profile[uid] = d.get("profile", "")
+        msg_count[uid] = d.get("count", 0)
 
 
 async def ask_ai(user_id: int, text: str | None, image: bytes | None = None,
@@ -154,6 +161,9 @@ async def ask_ai(user_id: int, text: str | None, image: bytes | None = None,
         history[user_id].append({"role": "user", "content": text})
     now = datetime.now(TZ).strftime("%A, %H:%M")
     system = f"{PERSONA}\nСейчас у тебя: {now}."
+    if profile[user_id]:
+        system += ("\nЧто ты уже знаешь о собеседнике и его манере речи "
+                   "(копируй его стиль, учитывай это):\n" + profile[user_id])
     messages = [{"role": "system", "content": system}, *history[user_id]]
     if extra:
         messages.append({"role": "system", "content": extra})
@@ -177,6 +187,35 @@ async def ask_ai(user_id: int, text: str | None, image: bytes | None = None,
     answer = re.sub(r"<think>.*?</think>", "", resp.choices[0].message.content or "", flags=re.S).strip() or "..."
     history[user_id].append({"role": "assistant", "content": answer})
     return answer
+
+
+LEARN_PROMPT = (
+    "Ниже переписка девушки с собеседником и её прежние заметки о нём. "
+    "Обнови заметки (до 120 слов, по-русски, пунктами): 1) как он пишет — длина, "
+    "регистр, пунктуация, сленг, мат, любимые словечки и выражения, эмодзи; "
+    "2) важные факты о нём, его вкусы, что ему нравится и не нравится в общении. "
+    "Сохраняй старое, если оно не опровергнуто. Выведи только заметки."
+)
+
+
+async def learn(uid: int):
+    """Обновляет заметки о стиле и фактах собеседника."""
+    lines = [f"{'Он' if m['role'] == 'user' else 'Она'}: {m['content']}"
+             for m in history[uid] if isinstance(m.get("content"), str)]
+    try:
+        resp = await client.chat.completions.create(
+            model=AI_MODEL, temperature=0.3, max_tokens=2000,
+            messages=[{"role": "system", "content": LEARN_PROMPT},
+                      {"role": "user", "content": f"Прежние заметки:\n{profile[uid] or '—'}"
+                       "\n\nПереписка:\n" + "\n".join(lines)}],
+            **({"extra_body": {"reasoning_effort": "low"}} if "gpt-oss" in AI_MODEL else {}),
+        )
+        notes = re.sub(r"<think>.*?</think>", "", resp.choices[0].message.content or "", flags=re.S).strip()
+        if notes:
+            profile[uid] = notes[:1500]
+            save_state()
+    except Exception:
+        logging.exception("Не удалось обновить заметки")
 
 
 async def transcribe(audio: bytes, filename: str = "voice.ogg") -> str:
@@ -285,6 +324,9 @@ async def reply(message: Message, bot: Bot, text: str, as_voice: bool,
         return
     save_state()
     await send_answer(bot, message.chat.id, answer, as_voice)
+    msg_count[uid] += 1
+    if msg_count[uid] % LEARN_EVERY == 0:
+        asyncio.create_task(learn(uid))
 
 
 PROACTIVE_HINT = (
@@ -336,6 +378,15 @@ async def reset(message: Message):
     history[message.from_user.id].clear()
     save_state()
     await message.answer("Окей, начнём с чистого листа ✨")
+
+
+@dp.message(Command("forget"))
+async def forget(message: Message):
+    uid = message.from_user.id
+    profile[uid] = ""
+    history[uid].clear()
+    save_state()
+    await message.answer("Всё забыла, давай знакомиться заново 🖤")
 
 
 @dp.message(Command("voice"))
