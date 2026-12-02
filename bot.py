@@ -41,7 +41,7 @@ AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.groq.com/openai/v1")
 AI_MODEL = os.getenv("AI_MODEL", "qwen/qwen3.8-27b")
 # запасные модели, если у основной кончился лимит (ошибка 429)
 FALLBACK_MODELS = [m.strip() for m in os.getenv(
-    "FALLBACK_MODELS", "openai/gpt-oss-120b,openai/gpt-oss-20b").split(",") if m.strip()]
+    "FALLBACK_MODELS", "").split(",") if m.strip()]
 
 # Модель, которая видит картинки (фото и кадры из кружков)
 VISION_API_KEY = os.getenv("VISION_API_KEY", AI_API_KEY)
@@ -226,7 +226,8 @@ async def ask_ai(user_id: int, text: str | None, image: bytes | None = None,
             {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
         ]}
         api, model = vision_client, VISION_MODEL
-    models = [model] + ([m for m in FALLBACK_MODELS if m != model] if not image else [])
+    # при лимите (429) ждём и повторяем ту же модель, затем — запасные, если заданы
+    models = [model] * 3 + ([m for m in FALLBACK_MODELS if m != model] if not image else [])
     try:
         for i, m in enumerate(models):
             try:
@@ -239,6 +240,8 @@ async def ask_ai(user_id: int, text: str | None, image: bytes | None = None,
                 if i == len(models) - 1:
                     raise
                 logging.warning("Лимит у %s, пробую %s", m, models[i + 1])
+                if models[i + 1] == m:
+                    await asyncio.sleep(8)
     except Exception:
         if text is not None:
             history[user_id].pop()  # не оставляем сообщение без ответа
