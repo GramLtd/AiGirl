@@ -64,7 +64,8 @@ APPEARANCE = os.getenv(
     "APPEARANCE",
     "adult 18 year old anime woman, very beautiful cute face, long straight silky "
     "white hair with side bangs, small hair clip, bright blue eyes, small nose, "
-    "soft blush, slim curvy figure",
+    "soft blush, mature adult body, perfect attractive feminine hourglass figure, "
+    "full large bust (C-D cup), slim waist, wide hips, long slender legs",
 )
 # одежда по умолчанию — если в сцене не указана другая
 DEFAULT_OUTFIT = os.getenv(
