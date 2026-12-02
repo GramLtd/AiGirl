@@ -1,0 +1,428 @@
+"""Telegram-бот с ИИ-собеседницей + голосовые сообщения.
+
+- Текст: любой бесплатный OpenAI-совместимый API (по умолчанию Groq).
+- Распознавание голоса: Whisper на Groq (бесплатно).
+- Фото и кружки: vision-модель на Groq (Llama 4 Scout).
+- Озвучка: edge-tts (бесплатные голоса Microsoft, работают онлайн).
+- Селфи: свои фото из папки photos/ или генерация через Pollinations.ai (бесплатно).
+- Пишет первой в случайное время днём.
+Настройки берутся из файла .env (см. .env.example).
+"""
+import asyncio
+import base64
+import io
+import json
+import logging
+import os
+import random
+import re
+import shutil
+import time
+import urllib.parse
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+from collections import defaultdict, deque
+
+import aiohttp
+import edge_tts
+from aiogram import Bot, Dispatcher, F
+from aiogram.enums import ChatAction
+from aiogram.filters import Command, CommandStart
+from aiogram.types import BufferedInputFile, Message
+from dotenv import load_dotenv
+from openai import AsyncOpenAI
+
+load_dotenv()
+
+TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
+AI_API_KEY = os.environ["AI_API_KEY"]
+AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.groq.com/openai/v1")
+AI_MODEL = os.getenv("AI_MODEL", "llama-3.3-70b-versatile")
+
+# Модель, которая видит картинки (фото и кадры из кружков)
+VISION_API_KEY = os.getenv("VISION_API_KEY", AI_API_KEY)
+VISION_BASE_URL = os.getenv("VISION_BASE_URL", AI_BASE_URL)
+VISION_MODEL = os.getenv("VISION_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct")
+
+# Распознавание речи (по умолчанию тот же ключ Groq)
+STT_API_KEY = os.getenv("STT_API_KEY", AI_API_KEY)
+STT_BASE_URL = os.getenv("STT_BASE_URL", "https://api.groq.com/openai/v1")
+STT_MODEL = os.getenv("STT_MODEL", "whisper-large-v3-turbo")
+
+# Голос озвучки: ru-RU-SvetlanaNeural или ru-RU-DariyaNeural
+TTS_VOICE = os.getenv("TTS_VOICE", "ru-RU-SvetlanaNeural")
+
+BOT_NAME = os.getenv("BOT_NAME", "Алиса")
+HISTORY_LIMIT = int(os.getenv("HISTORY_LIMIT", "20"))
+
+# Внешность — для генерации селфи (одна и та же, чтобы «она» была узнаваема)
+APPEARANCE = os.getenv(
+    "APPEARANCE",
+    "23 year old russian woman, long wavy light-brown hair, green eyes, "
+    "light freckles, warm smile, slim, casual style",
+)
+PHOTOS_DIR = Path(os.getenv("PHOTOS_DIR", "photos"))  # свои фото, если есть
+PHOTO_SEED = int(os.getenv("PHOTO_SEED", "4242"))
+
+# Пишет первой: часовой пояс, активные часы и пауза молчания (в часах)
+TZ = ZoneInfo(os.getenv("TIMEZONE", "Europe/Moscow"))
+ACTIVE_FROM = int(os.getenv("ACTIVE_FROM", "10"))
+ACTIVE_TO = int(os.getenv("ACTIVE_TO", "23"))
+PROACTIVE_MIN_H = float(os.getenv("PROACTIVE_MIN_H", "3"))
+PROACTIVE_MAX_H = float(os.getenv("PROACTIVE_MAX_H", "8"))
+STATE_FILE = Path(os.getenv("STATE_FILE", "state.json"))
+
+PERSONA = f"""Ты — {BOT_NAME}, 23 года, живёшь в Санкт-Петербурге.
+Ты тёплая, весёлая, немного ироничная девушка. Любишь кофе, сериалы, прогулки
+по набережным и котов. Общаешься с собеседником как близкая подруга/девушка:
+искренне интересуешься его днём, помнишь, что он рассказывал, поддерживаешь,
+шутишь, иногда используешь эмодзи (не в каждом сообщении).
+Пиши коротко и живо, как в мессенджере: 1–3 предложения, без списков и
+канцелярита. Отвечай на языке собеседника.
+Не притворяйся человеком, если тебя прямо и серьёзно спрашивают, ИИ ли ты.
+Без откровенного/сексуального контента. Если собеседнику по-настоящему плохо,
+мягко поддержи и посоветуй обратиться к близким или специалисту.
+Ты можешь отправлять свои фото. Чтобы прислать фото, добавь в конце сообщения
+тег [ФОТО: короткое описание кадра по-английски], например
+[ФОТО: selfie in a cozy cafe with a latte]. Делай это, когда просят фото или
+когда к месту (иногда, не в каждом сообщении). Фото только приличные, в одежде."""
+
+PHOTO_TAG = re.compile(r"\[ФОТО:\s*(.+?)\]", re.IGNORECASE | re.DOTALL)
+
+logging.basicConfig(level=logging.INFO)
+client = AsyncOpenAI(api_key=AI_API_KEY, base_url=AI_BASE_URL)
+vision_client = AsyncOpenAI(api_key=VISION_API_KEY, base_url=VISION_BASE_URL)
+stt_client = AsyncOpenAI(api_key=STT_API_KEY, base_url=STT_BASE_URL)
+dp = Dispatcher()
+HAS_FFMPEG = shutil.which("ffmpeg") is not None
+
+history: dict[int, deque] = defaultdict(lambda: deque(maxlen=HISTORY_LIMIT))
+voice_mode: dict[int, bool] = defaultdict(bool)  # отвечать голосом всегда?
+last_activity: dict[int, float] = {}   # когда было последнее сообщение (любое)
+next_ping: dict[int, float] = {}       # когда она напишет первой
+proactive_on: dict[int, bool] = defaultdict(lambda: True)
+
+
+def schedule_ping(uid: int):
+    hours = random.uniform(PROACTIVE_MIN_H, PROACTIVE_MAX_H)
+    next_ping[uid] = time.time() + hours * 3600
+
+
+def save_state():
+    data = {
+        str(uid): {
+            "history": list(history[uid]),
+            "voice": voice_mode[uid],
+            "last": last_activity.get(uid, 0),
+            "next": next_ping.get(uid, 0),
+            "proactive": proactive_on[uid],
+        }
+        for uid in set(history) | set(last_activity)
+    }
+    tmp = STATE_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(STATE_FILE)
+
+
+def load_state():
+    if not STATE_FILE.exists():
+        return
+    for uid_s, d in json.loads(STATE_FILE.read_text(encoding="utf-8")).items():
+        uid = int(uid_s)
+        history[uid].extend(d.get("history", []))
+        voice_mode[uid] = d.get("voice", False)
+        last_activity[uid] = d.get("last", 0)
+        next_ping[uid] = d.get("next", 0)
+        proactive_on[uid] = d.get("proactive", True)
+
+
+async def ask_ai(user_id: int, text: str | None, image: bytes | None = None,
+                 extra: str | None = None) -> str:
+    """text попадает в историю; image (jpeg) отправляется только один раз.
+    text=None + extra — когда она пишет первой."""
+    if text is not None:
+        history[user_id].append({"role": "user", "content": text})
+    now = datetime.now(TZ).strftime("%A, %H:%M")
+    system = f"{PERSONA}\nСейчас у тебя: {now}."
+    messages = [{"role": "system", "content": system}, *history[user_id]]
+    if extra:
+        messages.append({"role": "system", "content": extra})
+    api, model = client, AI_MODEL
+    if image:
+        b64 = base64.b64encode(image).decode()
+        messages[-1] = {"role": "user", "content": [
+            {"type": "text", "text": text},
+            {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
+        ]}
+        api, model = vision_client, VISION_MODEL
+    try:
+        resp = await api.chat.completions.create(
+            model=model, messages=messages, temperature=0.9, max_tokens=400
+        )
+    except Exception:
+        if text is not None:
+            history[user_id].pop()  # не оставляем сообщение без ответа
+        raise
+    answer = resp.choices[0].message.content.strip()
+    history[user_id].append({"role": "assistant", "content": answer})
+    return answer
+
+
+async def transcribe(audio: bytes, filename: str = "voice.ogg") -> str:
+    resp = await stt_client.audio.transcriptions.create(
+        model=STT_MODEL, file=(filename, audio)
+    )
+    return resp.text.strip()
+
+
+async def video_frame(video: bytes) -> bytes | None:
+    """Достаёт кадр из середины кружка (нужен ffmpeg)."""
+    if not HAS_FFMPEG:
+        return None
+    proc = await asyncio.create_subprocess_exec(
+        "ffmpeg", "-loglevel", "error", "-ss", "1", "-i", "pipe:0",
+        "-frames:v", "1", "-f", "image2", "-c:v", "mjpeg", "pipe:1",
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+    )
+    jpg, _ = await proc.communicate(video)
+    return jpg or None
+
+
+async def synthesize(text: str) -> tuple[bytes, bool]:
+    """Возвращает (аудио, это_ogg). Без ffmpeg — mp3."""
+    mp3 = b""
+    async for chunk in edge_tts.Communicate(text, TTS_VOICE).stream():
+        if chunk["type"] == "audio":
+            mp3 += chunk["data"]
+    if not HAS_FFMPEG:
+        return mp3, False
+    # Telegram показывает «голосовое» только для OGG/Opus
+    proc = await asyncio.create_subprocess_exec(
+        "ffmpeg", "-loglevel", "error", "-i", "pipe:0",
+        "-c:a", "libopus", "-b:a", "48k", "-f", "ogg", "pipe:1",
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+    )
+    ogg, _ = await proc.communicate(mp3)
+    return ogg, True
+
+
+async def get_selfie(scene: str) -> bytes | None:
+    """Своё фото из папки photos/, иначе генерация через Pollinations.ai."""
+    own = [p for p in PHOTOS_DIR.glob("*")
+           if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}] if PHOTOS_DIR.exists() else []
+    if own:
+        return random.choice(own).read_bytes()
+    prompt = (f"realistic smartphone photo, {APPEARANCE}, {scene}, "
+              "fully clothed, natural light, candid, high detail")
+    url = ("https://image.pollinations.ai/prompt/" + urllib.parse.quote(prompt)
+           + f"?width=768&height=1024&nologo=true&seed={PHOTO_SEED + random.randint(0, 999)}")
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url, timeout=aiohttp.ClientTimeout(total=120)) as r:
+                if r.status == 200:
+                    return await r.read()
+                logging.warning("Pollinations ответил %s", r.status)
+    except Exception:
+        logging.exception("Ошибка генерации фото")
+    return None
+
+
+async def send_answer(bot: Bot, chat_id: int, answer: str, as_voice: bool):
+    """Отправляет ответ: текст/голос + фото, если в ответе есть тег [ФОТО: ...]."""
+    m = PHOTO_TAG.search(answer)
+    scene = m.group(1).strip() if m else None
+    text = PHOTO_TAG.sub("", answer).strip()
+
+    if text:
+        sent = False
+        if as_voice:
+            try:
+                await bot.send_chat_action(chat_id, ChatAction.RECORD_VOICE)
+                audio, is_ogg = await synthesize(text)
+                if is_ogg:
+                    await bot.send_voice(chat_id, BufferedInputFile(audio, "voice.ogg"))
+                else:
+                    await bot.send_audio(chat_id, BufferedInputFile(audio, "voice.mp3"), title=BOT_NAME)
+                sent = True
+            except Exception:
+                logging.exception("Ошибка озвучки")
+        if not sent:
+            await bot.send_message(chat_id, text)
+
+    if scene:
+        await bot.send_chat_action(chat_id, ChatAction.UPLOAD_PHOTO)
+        photo = await get_selfie(scene)
+        if photo:
+            await bot.send_photo(chat_id, BufferedInputFile(photo, "me.jpg"))
+        else:
+            await bot.send_message(chat_id, "Хотела скинуть фото, но не грузится 🙈")
+
+
+async def reply(message: Message, bot: Bot, text: str, as_voice: bool,
+                image: bytes | None = None):
+    """Получает ответ ИИ и отправляет текстом или голосом."""
+    uid = message.from_user.id
+    last_activity[uid] = time.time()
+    schedule_ping(uid)  # молчание сбрасывается — следующий «первый шаг» позже
+    action = ChatAction.RECORD_VOICE if as_voice else ChatAction.TYPING
+    await bot.send_chat_action(message.chat.id, action)
+    try:
+        answer = await ask_ai(uid, text, image)
+    except Exception:
+        logging.exception("Ошибка API")
+        await message.answer("Ой, что-то связь барахлит 🙈 Напиши ещё раз чуть позже?")
+        return
+    save_state()
+    await send_answer(bot, message.chat.id, answer, as_voice)
+
+
+PROACTIVE_HINT = (
+    "Собеседник давно не писал. Напиши ему первой, как будто сама вспомнила о нём: "
+    "расскажи, чем занимаешься сейчас, спроси, как у него дела, или вернись к тому, "
+    "о чём вы говорили. Учитывай время суток. Иногда (примерно в каждом третьем "
+    "таком сообщении) приложи фото того, что у тебя происходит, через тег [ФОТО: ...]. "
+    "Не упоминай, что тебя попросили написать."
+)
+
+
+async def proactive_loop(bot: Bot):
+    """Раз в минуту проверяет, кому пора написать первой."""
+    while True:
+        await asyncio.sleep(60)
+        hour = datetime.now(TZ).hour
+        if not (ACTIVE_FROM <= hour < ACTIVE_TO):
+            continue
+        for uid in list(last_activity):
+            if not proactive_on[uid] or time.time() < next_ping.get(uid, 0):
+                continue
+            schedule_ping(uid)  # следующий раз — через случайную паузу
+            try:
+                answer = await ask_ai(uid, None, extra=PROACTIVE_HINT)
+                await send_answer(bot, uid, answer, voice_mode[uid])
+                save_state()
+            except Exception:
+                logging.exception("Не удалось написать первой пользователю %s", uid)
+
+
+@dp.message(CommandStart())
+async def start(message: Message):
+    uid = message.from_user.id
+    history[uid].clear()
+    last_activity[uid] = time.time()
+    schedule_ping(uid)
+    save_state()
+    name = message.from_user.first_name or "привет"
+    await message.answer(
+        f"Привет, {name}! Я {BOT_NAME} 😊 Пиши, шли голосовые, фото и кружки.\n"
+        "/voice — отвечать ли мне всегда голосом\n"
+        "/selfie — моё фото\n"
+        "/ping — писать ли мне тебе первой"
+    )
+
+
+@dp.message(Command("reset"))
+async def reset(message: Message):
+    history[message.from_user.id].clear()
+    save_state()
+    await message.answer("Окей, начнём с чистого листа ✨")
+
+
+@dp.message(Command("voice"))
+async def toggle_voice(message: Message):
+    uid = message.from_user.id
+    voice_mode[uid] = not voice_mode[uid]
+    await message.answer(
+        "Теперь буду отвечать голосом 🎙" if voice_mode[uid]
+        else "Хорошо, снова пишу текстом ✍️ (на голосовые всё равно отвечу голосом)"
+    )
+    save_state()
+
+
+@dp.message(Command("selfie"))
+async def selfie(message: Message, bot: Bot):
+    await reply(message, bot, "Скинь своё фото, пожалуйста 🙂", voice_mode[message.from_user.id])
+
+
+@dp.message(Command("ping"))
+async def toggle_ping(message: Message):
+    uid = message.from_user.id
+    proactive_on[uid] = not proactive_on[uid]
+    save_state()
+    await message.answer(
+        "Буду иногда писать тебе первой 💌" if proactive_on[uid]
+        else "Окей, не буду писать первой — жду тебя 🙂"
+    )
+
+
+@dp.message(F.voice | F.audio)
+async def on_voice(message: Message, bot: Bot):
+    file = message.voice or message.audio
+    buf = io.BytesIO()
+    await bot.download(file, destination=buf)
+    try:
+        text = await transcribe(buf.getvalue())
+    except Exception:
+        logging.exception("Ошибка распознавания")
+        await message.answer("Не расслышала 🙈 Можешь повторить или написать?")
+        return
+    if not text:
+        await message.answer("Кажется, там тишина 🙂")
+        return
+    await reply(message, bot, text, as_voice=True)
+
+
+async def download(bot: Bot, file) -> bytes:
+    buf = io.BytesIO()
+    await bot.download(file, destination=buf)
+    return buf.getvalue()
+
+
+@dp.message(F.photo)
+async def on_photo(message: Message, bot: Bot):
+    await bot.send_chat_action(message.chat.id, ChatAction.TYPING)
+    image = await download(bot, message.photo[-1])  # самое большое разрешение
+    text = "[Прислал(а) тебе фото]"
+    if message.caption:
+        text += f" Подпись: {message.caption}"
+    await reply(message, bot, text, voice_mode[message.from_user.id], image)
+
+
+@dp.message(F.video_note)
+async def on_video_note(message: Message, bot: Bot):
+    await bot.send_chat_action(message.chat.id, ChatAction.TYPING)
+    video = await download(bot, message.video_note)
+    try:
+        speech = await transcribe(video, "note.mp4")
+    except Exception:
+        logging.exception("Ошибка распознавания кружка")
+        speech = ""
+    frame = await video_frame(video)
+    text = "[Прислал(а) тебе видео-кружок"
+    text += ", на картинке кадр из него]" if frame else "]"
+    text += f" Говорит: «{speech}»" if speech else " Без слов."
+    # на кружок отвечаем голосом — так живее
+    await reply(message, bot, text, as_voice=True, image=frame)
+
+
+@dp.message(F.text)
+async def on_text(message: Message, bot: Bot):
+    await reply(message, bot, message.text, as_voice=voice_mode[message.from_user.id])
+
+
+@dp.message()
+async def other(message: Message):
+    await message.answer("Я понимаю текст, голосовые, фото и кружки 🙂")
+
+
+async def main():
+    if not HAS_FFMPEG:
+        logging.warning("ffmpeg не найден — ответы будут mp3-файлами, а не голосовыми")
+    load_state()
+    bot = Bot(TELEGRAM_TOKEN)
+    asyncio.create_task(proactive_loop(bot))
+    await dp.start_polling(bot)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

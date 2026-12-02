@@ -1,0 +1,18 @@
+# Автодеплой: при каждом push в main бот обновляется на сервере.
+# Нужны секреты репозитория: VPS_HOST, VPS_USER, VPS_SSH_KEY
+name: Deploy to VPS
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: bash /opt/aigirl/deploy/update.sh

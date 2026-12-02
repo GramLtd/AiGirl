@@ -1,0 +1,14 @@
+[Unit]
+Description=AI girlfriend Telegram bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=aigirl
+WorkingDirectory=/opt/aigirl
+ExecStart=/opt/aigirl/venv/bin/python bot.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
