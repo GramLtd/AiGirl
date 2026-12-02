@@ -71,8 +71,7 @@ APPEARANCE = os.getenv(
 # одежда по умолчанию — если в сцене не указана другая
 DEFAULT_OUTFIT = os.getenv(
     "DEFAULT_OUTFIT",
-    "sleeveless white lace crop top (lace bralette style, bare shoulders and midriff), "
-    "black short shorts with white trim, white thigh-high stockings, bare neck",
+    "white bikini with black trim (bikini top and bikini bottoms)",
 )
 PHOTOS_DIR = Path(os.getenv("PHOTOS_DIR", "photos"))  # свои фото, если есть
 PHOTO_SEED = int(os.getenv("PHOTO_SEED", "4242"))
