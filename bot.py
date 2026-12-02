@@ -38,7 +38,7 @@ load_dotenv()
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 AI_API_KEY = os.environ["AI_API_KEY"]
 AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.groq.com/openai/v1")
-AI_MODEL = os.getenv("AI_MODEL", "openai/gpt-oss-120b")
+AI_MODEL = os.getenv("AI_MODEL", "qwen/qwen3.8-27b")
 
 # Модель, которая видит картинки (фото и кадры из кружков)
 VISION_API_KEY = os.getenv("VISION_API_KEY", AI_API_KEY)
