@@ -131,6 +131,9 @@ PHOTO_TAG = re.compile(r"\[ФОТО:\s*(.+?)\]", re.IGNORECASE | re.DOTALL)
 
 logging.basicConfig(level=logging.INFO)
 client = AsyncOpenAI(api_key=AI_API_KEY, base_url=AI_BASE_URL)
+# второй (и далее) ключ: AI_API_KEY_2=... — используется, когда у первого лимит
+clients = [client] + [AsyncOpenAI(api_key=k, base_url=AI_BASE_URL)
+                      for k in (os.getenv(f"AI_API_KEY_{i}") for i in range(2, 6)) if k]
 vision_client = AsyncOpenAI(api_key=VISION_API_KEY, base_url=VISION_BASE_URL)
 stt_client = AsyncOpenAI(api_key=STT_API_KEY, base_url=STT_BASE_URL)
 dp = Dispatcher()
@@ -143,7 +146,7 @@ next_ping: dict[int, float] = {}       # когда она напишет пер
 proactive_on: dict[int, bool] = defaultdict(lambda: True)
 profile: dict[int, str] = defaultdict(str)   # чему научилась о собеседнике
 msg_count: dict[int, int] = defaultdict(int)
-LEARN_EVERY = int(os.getenv("LEARN_EVERY", "10"))
+LEARN_EVERY = int(os.getenv("LEARN_EVERY", "30"))
 THINK_MIN = float(os.getenv("THINK_MIN", "0"))     # пауза перед ответом, сек
 THINK_MAX = float(os.getenv("THINK_MAX", "0"))
 TYPE_SPEED = float(os.getenv("TYPE_SPEED", "0"))   # символов в секунду
@@ -227,20 +230,23 @@ async def ask_ai(user_id: int, text: str | None, image: bytes | None = None,
         ]}
         api, model = vision_client, VISION_MODEL
     # при лимите (429) ждём и повторяем ту же модель, затем — запасные, если заданы
-    models = [model] * 3 + ([m for m in FALLBACK_MODELS if m != model] if not image else [])
+    tries = [(c, model) for c in (clients if api is client else [api])]
+    tries = tries + tries + tries  # каждый ключ — до 3 раз
+    tries += [(client, m) for m in FALLBACK_MODELS if m != model and not image]
     try:
-        for i, m in enumerate(models):
+        for i, (c, m) in enumerate(tries):
             try:
-                resp = await api.chat.completions.create(
+                resp = await c.chat.completions.create(
                     model=m, messages=messages, temperature=0.9, max_tokens=2000,
                     **({"extra_body": {"reasoning_effort": "low"}} if "gpt-oss" in m else {}),
                 )
                 break
             except RateLimitError:
-                if i == len(models) - 1:
+                if i == len(tries) - 1:
                     raise
-                logging.warning("Лимит у %s, пробую %s", m, models[i + 1])
-                if models[i + 1] == m:
+                logging.warning("Лимит (ключ %d, %s), пробую дальше", clients.index(c) + 1 if c in clients else 0, m)
+                # все ключи упёрлись — ждём перед следующим кругом
+                if (i + 1) % max(len(clients) if api is client else 1, 1) == 0:
                     await asyncio.sleep(8)
     except Exception:
         if text is not None:
