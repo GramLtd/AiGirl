@@ -59,11 +59,17 @@ HISTORY_LIMIT = int(os.getenv("HISTORY_LIMIT", "20"))
 # Внешность — для генерации селфи (одна и та же, чтобы «она» была узнаваема)
 APPEARANCE = os.getenv(
     "APPEARANCE",
-    "18 year old russian woman, long dark hair, green eyes, "
-    "warm smile, slim, wearing stockings, casual style",
+    "18 year old girl, long dark hair, bright green eyes, "
+    "cute smile, slim, wearing stockings, casual style",
 )
 PHOTOS_DIR = Path(os.getenv("PHOTOS_DIR", "photos"))  # свои фото, если есть
 PHOTO_SEED = int(os.getenv("PHOTO_SEED", "4242"))
+PHOTO_MODEL = os.getenv("PHOTO_MODEL", "flux")
+PHOTO_STYLE = os.getenv(
+    "PHOTO_STYLE",
+    "anime style illustration, beautiful anime girl, detailed anime art, "
+    "soft lighting, vibrant colors, clean lineart, masterpiece",
+)
 
 # Пишет первой: часовой пояс, активные часы и пауза молчания (в часах)
 TZ = ZoneInfo(os.getenv("TIMEZONE", "Europe/Moscow"))
@@ -286,10 +292,11 @@ async def get_selfie(scene: str) -> bytes | None:
            if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}] if PHOTOS_DIR.exists() else []
     if own:
         return random.choice(own).read_bytes()
-    prompt = (f"realistic smartphone photo, {APPEARANCE}, {scene}, "
-              "fully clothed, natural light, candid, high detail")
+    prompt = (f"{PHOTO_STYLE}, {APPEARANCE}, {scene}, fully clothed, "
+              "same character, consistent face, high detail")
     url = ("https://image.pollinations.ai/prompt/" + urllib.parse.quote(prompt)
-           + f"?width=768&height=1024&nologo=true&seed={PHOTO_SEED + random.randint(0, 999)}")
+           + f"?width=768&height=1024&nologo=true&model={PHOTO_MODEL}"
+           + f"&seed={PHOTO_SEED + random.randint(0, 20)}")
     try:
         async with aiohttp.ClientSession() as session:
             async with session.get(url, timeout=aiohttp.ClientTimeout(total=120)) as r:
