@@ -72,7 +72,8 @@ APPEARANCE = os.getenv(
 # одежда по умолчанию — если в сцене не указана другая
 DEFAULT_OUTFIT = os.getenv(
     "DEFAULT_OUTFIT",
-    "white lace crop top, black shorts with white trim, white thigh-high stockings",
+    "sleeveless white lace crop top (lace bralette style, bare shoulders and midriff), "
+    "black short shorts with white trim, white thigh-high stockings, black spiked choker",
 )
 PHOTOS_DIR = Path(os.getenv("PHOTOS_DIR", "photos"))  # свои фото, если есть
 PHOTO_SEED = int(os.getenv("PHOTO_SEED", "4242"))
@@ -83,10 +84,11 @@ PHOTO_H = int(os.getenv("PHOTO_H", "1536"))
 PHOTO_AS_FILE = os.getenv("PHOTO_AS_FILE", "0") == "1"  # слать без сжатия Telegram
 PHOTO_STYLE = os.getenv(
     "PHOTO_STYLE",
-    "beautiful semi-realistic digital art, cinematic game character render like "
-    "high-end CGI, attractive natural proportions, not doll-like, not plastic, no "
-    "exaggerated lips or eyes, soft natural lighting, highly detailed, depth of field, "
-    "sharp focus, selfie composition, masterpiece",
+    "3d anime style, stunning anime girl, extremely beautiful face, perfect cute "
+    "anime facial features, large expressive anime eyes, small cute nose, soft small "
+    "lips, flawless smooth skin, stylized 3d render like top-tier modern anime games "
+    "and blender anime renders, highly detailed hair strands, soft cinematic lighting, "
+    "depth of field, sharp focus, selfie composition, masterpiece, best quality",
 )
 
 # Пишет первой: часовой пояс, активные часы и пауза молчания (в часах)
@@ -131,8 +133,9 @@ PERSONA = f"""Ты — {BOT_NAME}, тебе 18 лет. У тебя белые д
 тег [ФОТО: подробное описание кадра по-английски: место, поза, ракурс, одежда,
 освещение, настроение], например
 [ФОТО: mirror selfie in a bathroom, wearing a black oversized t-shirt, messy hair,
-warm evening light, teasing smile]. Если одежду не меняли — пиши:
-"wearing default outfit". Делай это, когда просят фото или когда к месту
+warm evening light, teasing smile]. Одежду сама не придумывай: если собеседник не просил
+переодеться — пиши ровно "wearing default outfit". Другую одежду указывай, только
+если он сам попросил переодеться, или это прямо следует из сцены (пляж — купальник). Делай это, когда просят фото или когда к месту
 (иногда, не в каждом сообщении). Фото без обнажёнки — всегда в одежде."""
 
 PHOTO_TAG = re.compile(r"\[ФОТО:\s*(.+?)\]", re.IGNORECASE | re.DOTALL)
@@ -341,7 +344,10 @@ async def get_selfie(scene: str) -> bytes | None:
     scene = scene.replace("default outfit", DEFAULT_OUTFIT)
     if "wearing" not in scene.lower() and "outfit" not in scene.lower():
         scene += f", wearing {DEFAULT_OUTFIT}"
-    prompt = (f"{PHOTO_STYLE}, {APPEARANCE}, {scene}, fully clothed, "
+    # одежду ставим в начало промпта — генератор так точнее её соблюдает
+    m = re.search(r"wearing ([^,.]+(?:,[^,.]+)*?)(?:,|$)", scene)
+    outfit = f"wearing {m.group(1)}" if m else ""
+    prompt = (f"{PHOTO_STYLE}, {outfit}, {APPEARANCE}, {scene}, fully clothed, "
               "same character, consistent face, high detail")
     q = urllib.parse.quote(prompt)
     params = (f"?width={PHOTO_W}&height={PHOTO_H}&nologo=true&private=true"
