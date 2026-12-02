@@ -62,12 +62,9 @@ HISTORY_LIMIT = int(os.getenv("HISTORY_LIMIT", "20"))
 # Внешность — для генерации селфи (одна и та же, чтобы «она» была узнаваема)
 APPEARANCE = os.getenv(
     "APPEARANCE",
-    "young adult woman, very beautiful natural face, soft delicate feminine features, "
-    "slim face with gentle jawline, small straight nose, natural soft pink lips of normal "
-    "size, gentle smile, bright blue eyes of natural size with soft highlights, natural "
-    "eyelashes, soft light-brown eyebrows, minimal natural makeup, subtle healthy glow, "
-    "fair skin with natural texture, long straight silky white hair with side-swept bangs, "
-    "curvy hourglass figure, playful expression",
+    "adult 18 year old anime woman, very beautiful cute face, long straight silky "
+    "white hair with side bangs, small hair clip, bright blue eyes, small nose, "
+    "soft blush, slim curvy figure",
 )
 # одежда по умолчанию — если в сцене не указана другая
 DEFAULT_OUTFIT = os.getenv(
@@ -84,11 +81,10 @@ PHOTO_H = int(os.getenv("PHOTO_H", "1536"))
 PHOTO_AS_FILE = os.getenv("PHOTO_AS_FILE", "0") == "1"  # слать без сжатия Telegram
 PHOTO_STYLE = os.getenv(
     "PHOTO_STYLE",
-    "3d anime style, stunning anime girl, extremely beautiful face, perfect cute "
-    "anime facial features, large expressive anime eyes, small cute nose, soft small "
-    "lips, flawless smooth skin, stylized 3d render like top-tier modern anime games "
-    "and blender anime renders, highly detailed hair strands, soft cinematic lighting, "
-    "depth of field, sharp focus, selfie composition, masterpiece, best quality",
+    "2d anime illustration, visual novel CG style, beautiful anime girl, soft "
+    "cel shading, delicate clean lineart, large glossy detailed anime eyes with "
+    "highlights, soft pastel colors, bright soft lighting, detailed hair strands, "
+    "high resolution, masterpiece, best quality, flat 2d, not 3d, not realistic",
 )
 
 # Пишет первой: часовой пояс, активные часы и пауза молчания (в часах)
@@ -137,8 +133,13 @@ PERSONA = f"""Ты — {BOT_NAME}, тебе 18 лет. У тебя длинны�
 Ты можешь отправлять свои фото — любую сцену: где угодно, в любой позе, ракурсе,
 одежде и обстановке (дома, на улице, на пляже, в кафе, в постели под одеялом,
 в зеркале, в образе косплея и т.д.). Чтобы прислать фото, добавь в конце сообщения
-тег [ФОТО: подробное описание кадра по-английски: место, поза, ракурс, одежда,
-освещение, настроение], например
+тег [ФОТО: подробное описание кадра по-английски, НАЧИНАЙ С РАКУРСА: ракурс камеры,
+поза, место, одежда, освещение, настроение]. Ракурс бери тот, что просит
+собеседник (сверху, снизу, сбоку, со спины, в полный рост, крупный план лица,
+по пояс, селфи, в зеркале, от третьего лица и т.д.) — переводи его точно:
+from above / high angle, from below / low angle, side view / profile, from behind,
+full body shot, close-up portrait, upper body, selfie, mirror selfie, pov.
+Если не просил — выбери сам подходящий, например
 [ФОТО: mirror selfie in a bathroom, wearing a black oversized t-shirt, messy hair,
 warm evening light, teasing smile]. Одежду сама не придумывай: если собеседник не просил
 переодеться — пиши ровно "wearing default outfit". Другую одежду указывай, только
@@ -354,8 +355,9 @@ async def get_selfie(scene: str) -> bytes | None:
     # одежду ставим в начало промпта — генератор так точнее её соблюдает
     m = re.search(r"wearing ([^,.]+(?:,[^,.]+)*?)(?:,|$)", scene)
     outfit = f"wearing {m.group(1)}" if m else ""
-    prompt = (f"{PHOTO_STYLE}, {outfit}, {APPEARANCE}, {scene}, fully clothed, "
-              "same character, consistent face, high detail")
+    # сцена (с ракурсом) — сразу после стиля: генератор сильнее учитывает начало
+    prompt = (f"{PHOTO_STYLE}, {scene}, {outfit}, {APPEARANCE}, fully clothed, "
+              "same character, consistent face")
     q = urllib.parse.quote(prompt)
     params = (f"?width={PHOTO_W}&height={PHOTO_H}&nologo=true&private=true"
               f"&enhance=true&model={PHOTO_MODEL}"
