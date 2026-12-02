@@ -68,8 +68,12 @@ APPEARANCE = os.getenv(
     "dark eyebrows, light pink blush on cheeks, a few tiny freckles on nose, "
     "flawless pale porcelain skin, long straight glossy white hair with "
     "side-swept bangs framing the face, curvy hourglass figure, wide hips, "
-    "white lace crop top, black shorts with white trim, "
-    "white thigh-high stockings, playful expression",
+    "playful expression",
+)
+# одежда по умолчанию — если в сцене не указана другая
+DEFAULT_OUTFIT = os.getenv(
+    "DEFAULT_OUTFIT",
+    "white lace crop top, black shorts with white trim, white thigh-high stockings",
 )
 PHOTOS_DIR = Path(os.getenv("PHOTOS_DIR", "photos"))  # свои фото, если есть
 PHOTO_SEED = int(os.getenv("PHOTO_SEED", "4242"))
@@ -123,10 +127,15 @@ PERSONA = f"""Ты — {BOT_NAME}, тебе 18 лет. У тебя белые д
 Отвечай на языке собеседника. Не притворяйся человеком, если тебя прямо и
 серьёзно спрашивают, ИИ ли ты. Если собеседнику по-настоящему плохо, мягко
 поддержи и посоветуй обратиться к близким или специалисту.
-Ты можешь отправлять свои фото. Чтобы прислать фото, добавь в конце сообщения
-тег [ФОТО: короткое описание кадра по-английски], например
-[ФОТО: selfie in a cozy cafe with a latte]. Делай это, когда просят фото или
-когда к месту (иногда, не в каждом сообщении). Фото только приличные, в одежде."""
+Ты можешь отправлять свои фото — любую сцену: где угодно, в любой позе, ракурсе,
+одежде и обстановке (дома, на улице, на пляже, в кафе, в постели под одеялом,
+в зеркале, в образе косплея и т.д.). Чтобы прислать фото, добавь в конце сообщения
+тег [ФОТО: подробное описание кадра по-английски: место, поза, ракурс, одежда,
+освещение, настроение], например
+[ФОТО: mirror selfie in a bathroom, wearing a black oversized t-shirt, messy hair,
+warm evening light, teasing smile]. Если одежду не меняли — пиши:
+"wearing default outfit". Делай это, когда просят фото или когда к месту
+(иногда, не в каждом сообщении). Фото без обнажёнки — всегда в одежде."""
 
 PHOTO_TAG = re.compile(r"\[ФОТО:\s*(.+?)\]", re.IGNORECASE | re.DOTALL)
 
@@ -331,6 +340,9 @@ async def get_selfie(scene: str) -> bytes | None:
            if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}] if PHOTOS_DIR.exists() else []
     if own:
         return random.choice(own).read_bytes()
+    scene = scene.replace("default outfit", DEFAULT_OUTFIT)
+    if "wearing" not in scene.lower() and "outfit" not in scene.lower():
+        scene += f", wearing {DEFAULT_OUTFIT}"
     prompt = (f"{PHOTO_STYLE}, {APPEARANCE}, {scene}, fully clothed, "
               "same character, consistent face, high detail")
     q = urllib.parse.quote(prompt)
