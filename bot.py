@@ -298,24 +298,31 @@ async def get_selfie(scene: str) -> bytes | None:
         return random.choice(own).read_bytes()
     prompt = (f"{PHOTO_STYLE}, {APPEARANCE}, {scene}, fully clothed, "
               "same character, consistent face, high detail")
-    url = ("https://image.pollinations.ai/prompt/" + urllib.parse.quote(prompt)
-           + f"?width={PHOTO_W}&height={PHOTO_H}&nologo=true&private=true"
-           + f"&enhance=true&model={PHOTO_MODEL}"
-           + f"&seed={PHOTO_SEED + random.randint(0, 20)}")
-    headers = {"Authorization": f"Bearer {PHOTO_TOKEN}"} if PHOTO_TOKEN else {}
-    if PHOTO_TOKEN:
-        url += f"&token={PHOTO_TOKEN}"
-    try:
-        async with aiohttp.ClientSession() as session:
-            async with session.get(url, headers=headers,
-                                   timeout=aiohttp.ClientTimeout(total=180)) as r:
-                data = await r.read()
-                if r.status == 200 and r.content_type.startswith("image/"):
-                    logging.info("Фото: %s, %d КБ", r.content_type, len(data) // 1024)
-                    return data
-                logging.warning("Pollinations ответил %s: %s", r.status, data[:200])
-    except Exception:
-        logging.exception("Ошибка генерации фото")
+    q = urllib.parse.quote(prompt)
+    params = (f"?width={PHOTO_W}&height={PHOTO_H}&nologo=true&private=true"
+              f"&enhance=true&model={PHOTO_MODEL}"
+              f"&seed={PHOTO_SEED + random.randint(0, 20)}")
+    if PHOTO_TOKEN:  # новый API с ключом: без лимитов «Classic API»
+        url = f"https://gen.pollinations.ai/image/{q}{params}&key={PHOTO_TOKEN}"
+        headers = {"Authorization": f"Bearer {PHOTO_TOKEN}"}
+    else:
+        url = f"https://image.pollinations.ai/prompt/{q}{params}"
+        headers = {}
+    for attempt in range(4):
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url, headers=headers,
+                                       timeout=aiohttp.ClientTimeout(total=180)) as r:
+                    data = await r.read()
+                    if r.status == 200 and r.content_type.startswith("image/"):
+                        logging.info("Фото: %s, %d КБ", r.content_type, len(data) // 1024)
+                        return data
+                    logging.warning("Pollinations ответил %s: %s", r.status, data[:300])
+                    if r.status not in (429, 500, 502, 503, 504):
+                        return None
+        except Exception:
+            logging.exception("Ошибка генерации фото")
+        await asyncio.sleep(12)
     return None
 
 
