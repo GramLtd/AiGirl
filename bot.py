@@ -62,13 +62,12 @@ HISTORY_LIMIT = int(os.getenv("HISTORY_LIMIT", "20"))
 # Внешность — для генерации селфи (одна и та же, чтобы «она» была узнаваема)
 APPEARANCE = os.getenv(
     "APPEARANCE",
-    "adult woman, beautiful symmetrical face with realistic proportions, realistic skin texture, soft oval face shape, small "
-    "delicate nose, full glossy pink lips, slight cute smile, big almond-shaped "
-    "blue eyes with bright highlights, long thick eyelashes, thin arched "
-    "dark eyebrows, light pink blush on cheeks, a few tiny freckles on nose, "
-    "flawless pale porcelain skin, long straight glossy white hair with "
-    "side-swept bangs framing the face, curvy hourglass figure, wide hips, "
-    "playful expression",
+    "young adult woman, very beautiful natural face, soft delicate feminine features, "
+    "slim face with gentle jawline, small straight nose, natural soft pink lips of normal "
+    "size, gentle smile, bright blue eyes of natural size with soft highlights, natural "
+    "eyelashes, soft light-brown eyebrows, minimal natural makeup, subtle healthy glow, "
+    "fair skin with natural texture, long straight silky white hair with side-swept bangs, "
+    "curvy hourglass figure, playful expression",
 )
 # одежда по умолчанию — если в сцене не указана другая
 DEFAULT_OUTFIT = os.getenv(
@@ -84,11 +83,10 @@ PHOTO_H = int(os.getenv("PHOTO_H", "1536"))
 PHOTO_AS_FILE = os.getenv("PHOTO_AS_FILE", "0") == "1"  # слать без сжатия Telegram
 PHOTO_STYLE = os.getenv(
     "PHOTO_STYLE",
-    "semi-realistic 3d anime style, realistic face with anime-inspired features, "
-    "realistic eye size and proportions, photorealistic skin with pores and natural "
-    "shading, highly detailed, detailed hair strands, detailed fabric and lace texture, "
-    "soft volumetric lighting, depth of field, cinematic, 8k, selfie composition, "
-    "sharp focus, masterpiece",
+    "beautiful semi-realistic digital art, cinematic game character render like "
+    "high-end CGI, attractive natural proportions, not doll-like, not plastic, no "
+    "exaggerated lips or eyes, soft natural lighting, highly detailed, depth of field, "
+    "sharp focus, selfie composition, masterpiece",
 )
 
 # Пишет первой: часовой пояс, активные часы и пауза молчания (в часах)
