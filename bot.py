@@ -38,12 +38,12 @@ load_dotenv()
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 AI_API_KEY = os.environ["AI_API_KEY"]
 AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.groq.com/openai/v1")
-AI_MODEL = os.getenv("AI_MODEL", "llama-3.3-70b-versatile")
+AI_MODEL = os.getenv("AI_MODEL", "openai/gpt-oss-120b")
 
 # Модель, которая видит картинки (фото и кадры из кружков)
 VISION_API_KEY = os.getenv("VISION_API_KEY", AI_API_KEY)
 VISION_BASE_URL = os.getenv("VISION_BASE_URL", AI_BASE_URL)
-VISION_MODEL = os.getenv("VISION_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct")
+VISION_MODEL = os.getenv("VISION_MODEL", "qwen/qwen3.8-27b")
 
 # Распознавание речи (по умолчанию тот же ключ Groq)
 STT_API_KEY = os.getenv("STT_API_KEY", AI_API_KEY)
@@ -158,13 +158,14 @@ async def ask_ai(user_id: int, text: str | None, image: bytes | None = None,
         api, model = vision_client, VISION_MODEL
     try:
         resp = await api.chat.completions.create(
-            model=model, messages=messages, temperature=0.9, max_tokens=400
+            model=model, messages=messages, temperature=0.9, max_tokens=2000,
+            **({"extra_body": {"reasoning_effort": "low"}} if "gpt-oss" in model else {}),
         )
     except Exception:
         if text is not None:
             history[user_id].pop()  # не оставляем сообщение без ответа
         raise
-    answer = resp.choices[0].message.content.strip()
+    answer = re.sub(r"<think>.*?</think>", "", resp.choices[0].message.content or "", flags=re.S).strip() or "..."
     history[user_id].append({"role": "assistant", "content": answer})
     return answer
 
