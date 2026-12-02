@@ -66,9 +66,9 @@ APPEARANCE = os.getenv(
     "delicate nose, full glossy pink lips, slight cute smile, big almond-shaped "
     "blue eyes with bright highlights, long thick eyelashes, thin arched "
     "dark eyebrows, light pink blush on cheeks, a few tiny freckles on nose, "
-    "flawless pale porcelain skin, long straight glossy whie hair with "
+    "flawless pale porcelain skin, long straight glossy white hair with "
     "side-swept bangs framing the face, curvy hourglass figure, wide hips, "
-    , white cropped zip-up hoodie, black shorts with white trim, "
+    "white cropped zip-up hoodie, black shorts with white trim, "
     "white thigh-high stockings, playful expression",
 )
 PHOTOS_DIR = Path(os.getenv("PHOTOS_DIR", "photos"))  # свои фото, если есть
