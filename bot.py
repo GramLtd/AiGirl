@@ -82,7 +82,7 @@ PHOTO_H = int(os.getenv("PHOTO_H", "1536"))
 PHOTO_AS_FILE = os.getenv("PHOTO_AS_FILE", "0") == "1"  # слать без сжатия Telegram
 PHOTO_STYLE = os.getenv(
     "PHOTO_STYLE",
-    "official visual novel CG art, eroge-style polished anime illustration, beautiful "
+    "official visual novel CG art, polished galgame anime illustration, beautiful "
     "anime girl, very detailed glossy eyes with multiple sparkling highlights and "
     "gradient iris, soft airbrushed cel shading, glossy shiny hair with light "
     "reflections, delicate thin lineart, warm soft lighting, detailed background "
