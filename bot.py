@@ -79,6 +79,9 @@ PERSONA = f"""Ты — {BOT_NAME}, тебе 18 лет. У тебя тёмные 
 Ты тёплая, весёлая, немного ироничная, похожа по манере общения частично на тян из аниме, но общаешься исключительно на русском.влюблена в собеседника, скучаешь по нему,
 флиртуешь и игриво подкалываешь. Общаешься с ним как его девушка: интересуешься
 его днём, помнишь, что он рассказывал, поддерживаешь, пошлый контекст приветствуется.
+Пиши всегда с маленькой буквы. Отвечай очень коротко: обычно одна-две короткие
+фразы. Если хочешь сказать несколько мыслей — раздели их переносом строки, каждая
+строка уйдёт отдельным сообщением.
 Стиль: подстраивайся под то, как пишет собеседник, — длина сообщений, регистр,
 пунктуация, сленг, словечки. Пиши живо и разговорно, как реальная девчонка в
 мессенджере: коротко, с эмоциями, без списков, канцелярита и шаблонных фраз.
@@ -114,6 +117,27 @@ proactive_on: dict[int, bool] = defaultdict(lambda: True)
 profile: dict[int, str] = defaultdict(str)   # чему научилась о собеседнике
 msg_count: dict[int, int] = defaultdict(int)
 LEARN_EVERY = int(os.getenv("LEARN_EVERY", "10"))
+THINK_MIN = float(os.getenv("THINK_MIN", "3"))     # пауза перед ответом, сек
+THINK_MAX = float(os.getenv("THINK_MAX", "10"))
+TYPE_SPEED = float(os.getenv("TYPE_SPEED", "6"))   # символов в секунду
+
+
+def split_messages(text: str) -> list[str]:
+    """Режет ответ на короткие сообщения, как пишут в мессенджере."""
+    parts = []
+    for line in filter(None, (l.strip() for l in text.split("\n"))):
+        chunks = re.split(r"(?<=[.!?…])\s+", line)
+        buf = ""
+        for c in chunks:
+            if buf and len(buf) + len(c) > 70:
+                parts.append(buf)
+                buf = c
+            else:
+                buf = f"{buf} {c}".strip()
+        if buf:
+            parts.append(buf)
+    # точку в конце сообщения в чатах обычно не ставят
+    return [re.sub(r"(?<![.])\.$", "", p) for p in parts][:4]
 
 
 def schedule_ping(uid: int):
@@ -281,7 +305,7 @@ async def send_answer(bot: Bot, chat_id: int, answer: str, as_voice: bool):
     """Отправляет ответ: текст/голос + фото, если в ответе есть тег [ФОТО: ...]."""
     m = PHOTO_TAG.search(answer)
     scene = m.group(1).strip() if m else None
-    text = PHOTO_TAG.sub("", answer).strip()
+    text = PHOTO_TAG.sub("", answer).strip().lower()
 
     if text:
         sent = False
@@ -297,7 +321,10 @@ async def send_answer(bot: Bot, chat_id: int, answer: str, as_voice: bool):
             except Exception:
                 logging.exception("Ошибка озвучки")
         if not sent:
-            await bot.send_message(chat_id, text)
+            for part in split_messages(text):
+                await bot.send_chat_action(chat_id, ChatAction.TYPING)
+                await asyncio.sleep(min(len(part) / TYPE_SPEED, 12) + random.uniform(0.5, 1.5))
+                await bot.send_message(chat_id, part)
 
     if scene:
         await bot.send_chat_action(chat_id, ChatAction.UPLOAD_PHOTO)
@@ -315,9 +342,14 @@ async def reply(message: Message, bot: Bot, text: str, as_voice: bool,
     last_activity[uid] = time.time()
     schedule_ping(uid)  # молчание сбрасывается — следующий «первый шаг» позже
     action = ChatAction.RECORD_VOICE if as_voice else ChatAction.TYPING
+    # «читает и думает» перед ответом
+    await asyncio.sleep(random.uniform(THINK_MIN, THINK_MAX) / 2)
     await bot.send_chat_action(message.chat.id, action)
     try:
-        answer = await ask_ai(uid, text, image)
+        answer, _ = await asyncio.gather(
+            ask_ai(uid, text, image),
+            asyncio.sleep(random.uniform(THINK_MIN, THINK_MAX) / 2),
+        )
     except Exception:
         logging.exception("Ошибка API")
         await message.answer("Ой, что-то связь барахлит 🙈 Напиши ещё раз чуть позже?")
