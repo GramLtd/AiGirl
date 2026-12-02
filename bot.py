@@ -62,13 +62,13 @@ HISTORY_LIMIT = int(os.getenv("HISTORY_LIMIT", "20"))
 # Внешность — для генерации селфи (одна и та же, чтобы «она» была узнаваема)
 APPEARANCE = os.getenv(
     "APPEARANCE",
-    "adult anime woman, beautiful sexual symmetrical face, soft oval face shape, small "
+    "adult woman, beautiful symmetrical face with realistic proportions, realistic skin texture, soft oval face shape, small "
     "delicate nose, full glossy pink lips, slight cute smile, big almond-shaped "
     "blue eyes with bright highlights, long thick eyelashes, thin arched "
     "dark eyebrows, light pink blush on cheeks, a few tiny freckles on nose, "
     "flawless pale porcelain skin, long straight glossy white hair with "
     "side-swept bangs framing the face, curvy hourglass figure, wide hips, "
-    "white cropped zip-up hoodie, black shorts with white trim, "
+    "white lace crop top, black shorts with white trim, "
     "white thigh-high stockings, playful expression",
 )
 PHOTOS_DIR = Path(os.getenv("PHOTOS_DIR", "photos"))  # свои фото, если есть
@@ -80,10 +80,11 @@ PHOTO_H = int(os.getenv("PHOTO_H", "1536"))
 PHOTO_AS_FILE = os.getenv("PHOTO_AS_FILE", "0") == "1"  # слать без сжатия Telegram
 PHOTO_STYLE = os.getenv(
     "PHOTO_STYLE",
-    "3d anime style render, stylized 3d character like modern anime games, "
-    "highly detailed, detailed hair strands, detailed fabric texture, subsurface "
-    "scattering skin, soft volumetric lighting, depth of field, octane render, 8k, "
-    "selfie composition, sharp focus, masterpiece",
+    "semi-realistic 3d anime style, realistic face with anime-inspired features, "
+    "realistic eye size and proportions, photorealistic skin with pores and natural "
+    "shading, highly detailed, detailed hair strands, detailed fabric and lace texture, "
+    "soft volumetric lighting, depth of field, cinematic, 8k, selfie composition, "
+    "sharp focus, masterpiece",
 )
 
 # Пишет первой: часовой пояс, активные часы и пауза молчания (в часах)
