@@ -65,6 +65,10 @@ APPEARANCE = os.getenv(
 PHOTOS_DIR = Path(os.getenv("PHOTOS_DIR", "photos"))  # свои фото, если есть
 PHOTO_SEED = int(os.getenv("PHOTO_SEED", "4242"))
 PHOTO_MODEL = os.getenv("PHOTO_MODEL", "flux")
+PHOTO_TOKEN = os.getenv("PHOTO_TOKEN", "")     # бесплатный токен Pollinations — лучше качество
+PHOTO_W = int(os.getenv("PHOTO_W", "1024"))
+PHOTO_H = int(os.getenv("PHOTO_H", "1536"))
+PHOTO_AS_FILE = os.getenv("PHOTO_AS_FILE", "0") == "1"  # слать без сжатия Telegram
 PHOTO_STYLE = os.getenv(
     "PHOTO_STYLE",
     "anime style illustration, beautiful anime girl, detailed anime art, "
@@ -295,14 +299,21 @@ async def get_selfie(scene: str) -> bytes | None:
     prompt = (f"{PHOTO_STYLE}, {APPEARANCE}, {scene}, fully clothed, "
               "same character, consistent face, high detail")
     url = ("https://image.pollinations.ai/prompt/" + urllib.parse.quote(prompt)
-           + f"?width=768&height=1024&nologo=true&model={PHOTO_MODEL}"
+           + f"?width={PHOTO_W}&height={PHOTO_H}&nologo=true&private=true"
+           + f"&enhance=true&model={PHOTO_MODEL}"
            + f"&seed={PHOTO_SEED + random.randint(0, 20)}")
+    headers = {"Authorization": f"Bearer {PHOTO_TOKEN}"} if PHOTO_TOKEN else {}
+    if PHOTO_TOKEN:
+        url += f"&token={PHOTO_TOKEN}"
     try:
         async with aiohttp.ClientSession() as session:
-            async with session.get(url, timeout=aiohttp.ClientTimeout(total=120)) as r:
-                if r.status == 200:
-                    return await r.read()
-                logging.warning("Pollinations ответил %s", r.status)
+            async with session.get(url, headers=headers,
+                                   timeout=aiohttp.ClientTimeout(total=180)) as r:
+                data = await r.read()
+                if r.status == 200 and r.content_type.startswith("image/"):
+                    logging.info("Фото: %s, %d КБ", r.content_type, len(data) // 1024)
+                    return data
+                logging.warning("Pollinations ответил %s: %s", r.status, data[:200])
     except Exception:
         logging.exception("Ошибка генерации фото")
     return None
@@ -337,7 +348,10 @@ async def send_answer(bot: Bot, chat_id: int, answer: str, as_voice: bool):
         await bot.send_chat_action(chat_id, ChatAction.UPLOAD_PHOTO)
         photo = await get_selfie(scene)
         if photo:
-            await bot.send_photo(chat_id, BufferedInputFile(photo, "me.jpg"))
+            if PHOTO_AS_FILE:
+                await bot.send_document(chat_id, BufferedInputFile(photo, "me.jpg"))
+            else:
+                await bot.send_photo(chat_id, BufferedInputFile(photo, "me.jpg"))
         else:
             await bot.send_message(chat_id, "Хотела скинуть фото, но не грузится 🙈")
 
