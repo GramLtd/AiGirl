@@ -127,9 +127,9 @@ proactive_on: dict[int, bool] = defaultdict(lambda: True)
 profile: dict[int, str] = defaultdict(str)   # чему научилась о собеседнике
 msg_count: dict[int, int] = defaultdict(int)
 LEARN_EVERY = int(os.getenv("LEARN_EVERY", "10"))
-THINK_MIN = float(os.getenv("THINK_MIN", "3"))     # пауза перед ответом, сек
-THINK_MAX = float(os.getenv("THINK_MAX", "10"))
-TYPE_SPEED = float(os.getenv("TYPE_SPEED", "6"))   # символов в секунду
+THINK_MIN = float(os.getenv("THINK_MIN", "0"))     # пауза перед ответом, сек
+THINK_MAX = float(os.getenv("THINK_MAX", "0"))
+TYPE_SPEED = float(os.getenv("TYPE_SPEED", "0"))   # символов в секунду
 
 
 def split_messages(text: str) -> list[str]:
@@ -347,8 +347,9 @@ async def send_answer(bot: Bot, chat_id: int, answer: str, as_voice: bool):
                 logging.exception("Ошибка озвучки")
         if not sent:
             for part in split_messages(text):
-                await bot.send_chat_action(chat_id, ChatAction.TYPING)
-                await asyncio.sleep(min(len(part) / TYPE_SPEED, 12) + random.uniform(0.5, 1.5))
+                if TYPE_SPEED > 0:  # 0 — без имитации печати
+                    await bot.send_chat_action(chat_id, ChatAction.TYPING)
+                    await asyncio.sleep(min(len(part) / TYPE_SPEED, 12) + random.uniform(0.5, 1.5))
                 await bot.send_message(chat_id, part)
 
     if scene:
@@ -371,7 +372,8 @@ async def reply(message: Message, bot: Bot, text: str, as_voice: bool,
     schedule_ping(uid)  # молчание сбрасывается — следующий «первый шаг» позже
     action = ChatAction.RECORD_VOICE if as_voice else ChatAction.TYPING
     # «читает и думает» перед ответом
-    await asyncio.sleep(random.uniform(THINK_MIN, THINK_MAX) / 2)
+    if THINK_MAX > 0:
+        await asyncio.sleep(random.uniform(THINK_MIN, THINK_MAX) / 2)
     await bot.send_chat_action(message.chat.id, action)
     try:
         answer, _ = await asyncio.gather(
