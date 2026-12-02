@@ -59,8 +59,12 @@ HISTORY_LIMIT = int(os.getenv("HISTORY_LIMIT", "20"))
 # Внешность — для генерации селфи (одна и та же, чтобы «она» была узнаваема)
 APPEARANCE = os.getenv(
     "APPEARANCE",
-    "adult anime woman, long straight dark hair with side bangs, big bright "
-    "green eyes, long eyelashes, light blush and tiny freckles on cheeks, pale skin, curvy hourglass figure, wide hips, "
+    "adult anime woman, beautiful symmetrical face, soft oval face shape, small "
+    "delicate nose, full glossy pink lips, slight cute smile, big almond-shaped "
+    "emerald green eyes with bright highlights, long thick eyelashes, thin arched "
+    "dark eyebrows, light pink blush on cheeks, a few tiny freckles on nose, "
+    "flawless pale porcelain skin, long straight glossy black-brown hair with "
+    "side-swept bangs framing the face, curvy hourglass figure, wide hips, "
     "black spiked choker, white cropped zip-up hoodie, black shorts with white trim, "
     "white thigh-high stockings, playful expression",
 )
@@ -305,7 +309,7 @@ async def get_selfie(scene: str) -> bytes | None:
     q = urllib.parse.quote(prompt)
     params = (f"?width={PHOTO_W}&height={PHOTO_H}&nologo=true&private=true"
               f"&enhance=true&model={PHOTO_MODEL}"
-              f"&seed={PHOTO_SEED + random.randint(0, 20)}")
+              f"&seed={PHOTO_SEED}")
     if PHOTO_TOKEN:  # новый API с ключом: без лимитов «Classic API»
         url = f"https://gen.pollinations.ai/image/{q}{params}&key={PHOTO_TOKEN}"
         headers = {"Authorization": f"Bearer {PHOTO_TOKEN}"}
