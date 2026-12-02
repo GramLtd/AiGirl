@@ -59,8 +59,10 @@ HISTORY_LIMIT = int(os.getenv("HISTORY_LIMIT", "20"))
 # Внешность — для генерации селфи (одна и та же, чтобы «она» была узнаваема)
 APPEARANCE = os.getenv(
     "APPEARANCE",
-    "18 year old girl, long dark hair, bright green eyes, "
-    "cute smile, slim, wearing stockings, casual style",
+    "cute 18 year old anime girl, long straight dark hair with side bangs, big bright "
+    "green eyes, long eyelashes, light blush and tiny freckles on cheeks, pale skin, slim, "
+    "black spiked choker, white cropped zip-up hoodie, black shorts with white trim, "
+    "white thigh-high stockings, playful expression",
 )
 PHOTOS_DIR = Path(os.getenv("PHOTOS_DIR", "photos"))  # свои фото, если есть
 PHOTO_SEED = int(os.getenv("PHOTO_SEED", "4242"))
@@ -71,8 +73,8 @@ PHOTO_H = int(os.getenv("PHOTO_H", "1536"))
 PHOTO_AS_FILE = os.getenv("PHOTO_AS_FILE", "0") == "1"  # слать без сжатия Telegram
 PHOTO_STYLE = os.getenv(
     "PHOTO_STYLE",
-    "anime style illustration, beautiful anime girl, detailed anime art, "
-    "soft lighting, vibrant colors, clean lineart, masterpiece",
+    "2d anime illustration, flat cel shading, clean crisp lineart, anime key visual, "
+    "selfie composition, soft pastel lighting, high quality, sharp focus",
 )
 
 # Пишет первой: часовой пояс, активные часы и пауза молчания (в часах)
