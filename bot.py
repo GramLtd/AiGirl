@@ -31,7 +31,7 @@ from aiogram.enums import ChatAction
 from aiogram.filters import Command, CommandStart
 from aiogram.types import BufferedInputFile, Message
 from dotenv import load_dotenv
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, RateLimitError
 
 load_dotenv()
 
@@ -39,6 +39,9 @@ TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 AI_API_KEY = os.environ["AI_API_KEY"]
 AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.groq.com/openai/v1")
 AI_MODEL = os.getenv("AI_MODEL", "qwen/qwen3.8-27b")
+# запасные модели, если у основной кончился лимит (ошибка 429)
+FALLBACK_MODELS = [m.strip() for m in os.getenv(
+    "FALLBACK_MODELS", "openai/gpt-oss-120b,openai/gpt-oss-20b").split(",") if m.strip()]
 
 # Модель, которая видит картинки (фото и кадры из кружков)
 VISION_API_KEY = os.getenv("VISION_API_KEY", AI_API_KEY)
@@ -223,11 +226,19 @@ async def ask_ai(user_id: int, text: str | None, image: bytes | None = None,
             {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
         ]}
         api, model = vision_client, VISION_MODEL
+    models = [model] + ([m for m in FALLBACK_MODELS if m != model] if not image else [])
     try:
-        resp = await api.chat.completions.create(
-            model=model, messages=messages, temperature=0.9, max_tokens=2000,
-            **({"extra_body": {"reasoning_effort": "low"}} if "gpt-oss" in model else {}),
-        )
+        for i, m in enumerate(models):
+            try:
+                resp = await api.chat.completions.create(
+                    model=m, messages=messages, temperature=0.9, max_tokens=2000,
+                    **({"extra_body": {"reasoning_effort": "low"}} if "gpt-oss" in m else {}),
+                )
+                break
+            except RateLimitError:
+                if i == len(models) - 1:
+                    raise
+                logging.warning("Лимит у %s, пробую %s", m, models[i + 1])
     except Exception:
         if text is not None:
             history[user_id].pop()  # не оставляем сообщение без ответа
