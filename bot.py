@@ -71,7 +71,7 @@ APPEARANCE = os.getenv(
 DEFAULT_OUTFIT = os.getenv(
     "DEFAULT_OUTFIT",
     "sleeveless white lace crop top (lace bralette style, bare shoulders and midriff), "
-    "black short shorts with white trim, white thigh-high stockings, no choker, bare neck",
+    "black short shorts with white trim, white thigh-high stockings, bare neck",
 )
 PHOTOS_DIR = Path(os.getenv("PHOTOS_DIR", "photos"))  # свои фото, если есть
 PHOTO_SEED = int(os.getenv("PHOTO_SEED", "4242"))
@@ -82,10 +82,11 @@ PHOTO_H = int(os.getenv("PHOTO_H", "1536"))
 PHOTO_AS_FILE = os.getenv("PHOTO_AS_FILE", "0") == "1"  # слать без сжатия Telegram
 PHOTO_STYLE = os.getenv(
     "PHOTO_STYLE",
-    "2d anime illustration, visual novel CG style, beautiful anime girl, soft "
-    "cel shading, delicate clean lineart, large glossy detailed anime eyes with "
-    "highlights, soft pastel colors, bright soft lighting, detailed hair strands, "
-    "high resolution, masterpiece, best quality, flat 2d, not 3d, not realistic",
+    "official visual novel CG art, eroge-style polished anime illustration, beautiful "
+    "anime girl, very detailed glossy eyes with multiple sparkling highlights and "
+    "gradient iris, soft airbrushed cel shading, glossy shiny hair with light "
+    "reflections, delicate thin lineart, warm soft lighting, detailed background "
+    "environment, dynamic camera angle, high resolution, masterpiece, best quality",
 )
 
 # Пишет первой: часовой пояс, активные часы и пауза молчания (в часах)
