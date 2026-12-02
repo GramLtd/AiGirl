@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Первичная установка на VPS (Ubuntu/Debian). Запуск от root:
-#   bash setup.sh git@github.com:GramLtd/AiGirl.git
+#   bash setup.sh https://github.com/GramLtd/AiGirl.git
 set -euo pipefail
 REPO="${1:?Укажи адрес репозитория}"
 DIR=/opt/aigirl
