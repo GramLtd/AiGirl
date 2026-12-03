@@ -80,11 +80,12 @@ PHOTO_H = int(os.getenv("PHOTO_H", "1536"))
 PHOTO_AS_FILE = os.getenv("PHOTO_AS_FILE", "0") == "1"  # слать без сжатия Telegram
 PHOTO_STYLE = os.getenv(
     "PHOTO_STYLE",
-    "official visual novel CG art, polished galgame anime illustration, beautiful "
-    "anime girl, very detailed glossy eyes with multiple sparkling highlights and "
-    "gradient iris, soft airbrushed cel shading, glossy shiny hair with light "
-    "reflections, delicate thin lineart, warm soft lighting, detailed background "
-    "environment, dynamic camera angle, high resolution, masterpiece, best quality",
+    "3d anime style render, stylized 3d anime character like top modern anime games, "
+    "extremely beautiful face with soft anime features, large expressive eyes with "
+    "detailed iris and highlights, small nose, soft natural lips, smooth flawless skin "
+    "with subtle subsurface scattering, highly detailed silky hair strands, detailed "
+    "fabric textures, soft cinematic lighting, depth of field, sharp focus, "
+    "masterpiece, best quality",
 )
 
 # Пишет первой: часовой пояс, активные часы и пауза молчания (в часах)
