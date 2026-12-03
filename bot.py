@@ -62,14 +62,15 @@ HISTORY_LIMIT = int(os.getenv("HISTORY_LIMIT", "20"))
 # Внешность — для генерации селфи (одна и та же, чтобы «она» была узнаваема)
 APPEARANCE = os.getenv(
     "APPEARANCE",
-    "adult anime woman, very beautiful face, long straight silky white hair with "
-    "side bangs, small hair clip, bright blue eyes, small nose, soft blush, "
-    "curvy hourglass figure",
+    "adult anime woman in her twenties, very beautiful face, long straight silky white "
+    "hair with side bangs, small hair clip, bright blue eyes, small nose, soft blush, "
+    "mature adult body, voluptuous hourglass figure, very large full bust, narrow "
+    "waist, extremely wide hips, very thick thighs, large round butt, thick curvy legs",
 )
 # одежда по умолчанию — если в сцене не указана другая
 DEFAULT_OUTFIT = os.getenv(
     "DEFAULT_OUTFIT",
-    "white cropped tank top, light denim shorts, summer outfit",
+    "white bikini with black trim",
 )
 PHOTOS_DIR = Path(os.getenv("PHOTOS_DIR", "photos"))  # свои фото, если есть
 PHOTO_SEED = int(os.getenv("PHOTO_SEED", "4242"))
@@ -80,11 +81,11 @@ PHOTO_H = int(os.getenv("PHOTO_H", "1536"))
 PHOTO_AS_FILE = os.getenv("PHOTO_AS_FILE", "0") == "1"  # слать без сжатия Telegram
 PHOTO_STYLE = os.getenv(
     "PHOTO_STYLE",
-    "2d anime illustration, official visual novel CG art, polished galgame anime "
-    "illustration, beautiful anime girl, very detailed glossy eyes with sparkling "
-    "highlights and gradient iris, soft cel shading, glossy hair with light "
-    "reflections, delicate thin lineart, warm soft lighting, detailed background, "
-    "high resolution, masterpiece, best quality, flat 2d, not 3d, not realistic",
+    "semi-realistic anime illustration, detailed anime art with realistic shading "
+    "and proportions, beautiful mature anime face, detailed realistic eyes in anime "
+    "style, painterly soft rendering, detailed skin shading, glossy detailed hair, "
+    "cinematic lighting, detailed background, high resolution, masterpiece, best "
+    "quality, not chibi, not cartoon, not childish",
 )
 
 # Пишет первой: часовой пояс, активные часы и пауза молчания (в часах)
@@ -170,8 +171,7 @@ body shot, close-up portrait, upper body, selfie, mirror selfie, pov.
 dynamic low angle full body, high angle selfie looking up at camera, over the
 shoulder from behind, lying on bed shot from above, sitting cross-legged full body,
 leaning towards camera, walking pose candid shot, mirror selfie with phone и т.п.
-Одежда: по умолчанию лёгкая летняя (топы, майки, шорты, мини-юбки, сарафаны,
-купальник на пляже). Каждый раз подбирай стильный образ под сцену и настроение, описывай его
+Одежда: по умолчанию бикини или лёгкая летняя (топы, шорты, мини-юбки, сарафаны). Каждый раз подбирай стильный образ под сцену и настроение, описывай его
 конкретно (вещи, цвета, ткань): oversized hoodie and pleated skirt, black gothic
 dress with lace, cozy knitted sweater and thigh-high socks, crop top and cargo
 pants, cute pajamas, sundress, school-style blazer and skirt, sporty leggings and
