@@ -388,19 +388,19 @@ CF_NEGATIVE = os.getenv(
 )
 
 
-def to_portrait(data: bytes) -> bytes:
-    """Квадрат → вертикальный кадр 3:4 (обрезка по центру)."""
+async def to_portrait(data: bytes) -> bytes:
+    """Квадрат → вертикальный кадр 3:4 (обрезка по центру через ffmpeg)."""
+    if not HAS_FFMPEG:
+        return data
     try:
-        from PIL import Image
-        im = Image.open(io.BytesIO(data)).convert("RGB")
-        w, h = im.size
-        if w <= h:
-            return data
-        nw = h * 3 // 4
-        im = im.crop(((w - nw) // 2, 0, (w - nw) // 2 + nw, h))
-        out = io.BytesIO()
-        im.save(out, "JPEG", quality=95)
-        return out.getvalue()
+        proc = await asyncio.create_subprocess_exec(
+            "ffmpeg", "-loglevel", "error", "-i", "pipe:0",
+            "-vf", "crop='min(iw,ih*3/4)':ih", "-q:v", "2",
+            "-f", "image2", "-c:v", "mjpeg", "pipe:1",
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        )
+        out, _ = await proc.communicate(data)
+        return out or data
     except Exception:
         logging.exception("Не удалось обрезать фото")
         return data
@@ -429,7 +429,7 @@ async def cloudflare_image(prompt: str) -> bytes | None:
                         img = json.loads(data).get("result", {}).get("image")
                         if img:
                             logging.info("Фото Cloudflare: %d КБ", len(img) * 3 // 4096)
-                            return to_portrait(base64.b64decode(img))
+                            return await to_portrait(base64.b64decode(img))
                     logging.warning("Cloudflare ответил %s: %s", r.status, data[:300])
                     logging.warning("Промпт: %s", body.get("prompt"))
                     if r.status not in (429, 500, 502, 503, 504):
