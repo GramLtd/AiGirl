@@ -1,0 +1,19 @@
+name: BounceGirl
+options:
+  bundleIdPrefix: com.gramltd
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  BounceGirl:
+    type: application
+    platform: iOS
+    sources: [BounceGirl]
+    info:
+      path: BounceGirl/Info.plist
+      properties:
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSMotionUsageDescription: "Тряска телефона двигает персонажа"
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.gramltd.bouncegirl
+      GENERATE_INFOPLIST_FILE: YES
