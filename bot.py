@@ -386,11 +386,11 @@ async def cloudflare_image(prompt: str) -> bytes | None:
     """Генерация через Cloudflare Workers AI (бесплатный дневной лимит)."""
     url = (f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}"
            f"/ai/run/{CF_IMAGE_MODEL}")
-    body = {"prompt": prompt[:2000], "seed": PHOTO_SEED}
+    body = {"prompt": prompt[:2000]}
     if "flux" in CF_IMAGE_MODEL:
-        body["steps"] = 8  # максимум для flux-1-schnell
+        body["steps"] = 8  # максимум для flux-1-schnell (seed не поддерживает)
     else:  # SDXL и похожие
-        body.update(negative_prompt=CF_NEGATIVE, width=PHOTO_W if PHOTO_W <= 1024 else 1024,
+        body.update(seed=PHOTO_SEED, negative_prompt=CF_NEGATIVE, width=PHOTO_W if PHOTO_W <= 1024 else 1024,
                     height=PHOTO_H if PHOTO_H <= 1024 else 1024, num_steps=20, guidance=7.5)
     for attempt in range(3):
         try:
