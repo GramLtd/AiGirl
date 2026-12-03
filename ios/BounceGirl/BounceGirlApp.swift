@@ -3,7 +3,12 @@ import CoreMotion
 
 @main
 struct BounceGirlApp: App {
-    var body: some Scene { WindowGroup { GameView() } }
+    var body: some Scene { WindowGroup {
+        TabView {
+            Game3DView().tabItem { Label("3D", systemImage: "cube") }
+            GameView().tabItem { Label("2D", systemImage: "square") }
+        }
+    } }
 }
 
 // Пружина-демпфер для одной точки (soft-body "jiggle")
