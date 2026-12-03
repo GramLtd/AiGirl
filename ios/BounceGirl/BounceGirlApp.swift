@@ -5,6 +5,7 @@ import CoreMotion
 struct BounceGirlApp: App {
     var body: some Scene { WindowGroup {
         TabView {
+            ModelGameView().tabItem { Label("Модели", systemImage: "person.fill") }
             Game3DView().tabItem { Label("3D", systemImage: "cube") }
             GameView().tabItem { Label("2D", systemImage: "square") }
         }

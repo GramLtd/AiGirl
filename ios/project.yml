@@ -3,11 +3,17 @@ options:
   bundleIdPrefix: com.gramltd
   deploymentTarget:
     iOS: "16.0"
+packages:
+  GLTFKit2:
+    url: https://github.com/warrenm/GLTFKit2
+    from: 0.5.0
 targets:
   BounceGirl:
     type: application
     platform: iOS
     sources: [BounceGirl]
+    dependencies:
+      - package: GLTFKit2
     info:
       path: BounceGirl/Info.plist
       properties:
