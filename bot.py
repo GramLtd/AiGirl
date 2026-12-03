@@ -62,7 +62,7 @@ HISTORY_LIMIT = int(os.getenv("HISTORY_LIMIT", "20"))
 # Внешность — для генерации селфи (одна и та же, чтобы «она» была узнаваема)
 APPEARANCE = os.getenv(
     "APPEARANCE",
-    "adult woman, very beautiful face, long straight silky white hair with "
+    "adult anime woman, very beautiful face, long straight silky white hair with "
     "side bangs, small hair clip, bright blue eyes, small nose, soft blush, "
     "curvy hourglass figure",
 )
@@ -80,11 +80,11 @@ PHOTO_H = int(os.getenv("PHOTO_H", "1536"))
 PHOTO_AS_FILE = os.getenv("PHOTO_AS_FILE", "0") == "1"  # слать без сжатия Telegram
 PHOTO_STYLE = os.getenv(
     "PHOTO_STYLE",
-    "highly realistic semi-realistic portrait, photorealistic young woman with subtle "
-    "anime-inspired beauty, realistic proportions, realistic eyes of natural size, "
-    "natural skin texture with pores, soft natural makeup, realistic hair, shot on "
-    "a smartphone, natural daylight, shallow depth of field, sharp focus, 8k, "
-    "ultra detailed, beautiful",
+    "2d anime illustration, official visual novel CG art, polished galgame anime "
+    "illustration, beautiful anime girl, very detailed glossy eyes with sparkling "
+    "highlights and gradient iris, soft cel shading, glossy hair with light "
+    "reflections, delicate thin lineart, warm soft lighting, detailed background, "
+    "high resolution, masterpiece, best quality, flat 2d, not 3d, not realistic",
 )
 
 # Пишет первой: часовой пояс, активные часы и пауза молчания (в часах)
