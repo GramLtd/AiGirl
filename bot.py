@@ -371,6 +371,50 @@ async def synthesize(text: str) -> tuple[bytes, bool]:
     return ogg, True
 
 
+CF_ACCOUNT_ID = os.getenv("CF_ACCOUNT_ID", "")
+CF_API_TOKEN = os.getenv("CF_API_TOKEN", "")
+CF_IMAGE_MODEL = os.getenv("CF_IMAGE_MODEL", "@cf/black-forest-labs/flux-1-schnell")
+CF_NEGATIVE = os.getenv(
+    "CF_NEGATIVE",
+    "lowres, bad anatomy, bad hands, extra fingers, missing fingers, deformed, "
+    "blurry, artifacts, jpeg artifacts, watermark, text, ugly, distorted face, "
+    "nude, nsfw, child",
+)
+
+
+async def cloudflare_image(prompt: str) -> bytes | None:
+    """Генерация через Cloudflare Workers AI (бесплатный дневной лимит)."""
+    url = (f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}"
+           f"/ai/run/{CF_IMAGE_MODEL}")
+    body = {"prompt": prompt[:2000], "seed": PHOTO_SEED}
+    if "flux" in CF_IMAGE_MODEL:
+        body["steps"] = 8  # максимум для flux-1-schnell
+    else:  # SDXL и похожие
+        body.update(negative_prompt=CF_NEGATIVE, width=PHOTO_W if PHOTO_W <= 1024 else 1024,
+                    height=PHOTO_H if PHOTO_H <= 1024 else 1024, num_steps=20, guidance=7.5)
+    for attempt in range(3):
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.post(url, json=body,
+                                        headers={"Authorization": f"Bearer {CF_API_TOKEN}"},
+                                        timeout=aiohttp.ClientTimeout(total=120)) as r:
+                    data = await r.read()
+                    if r.status == 200 and r.content_type.startswith("image/"):
+                        return data  # SDXL отдаёт картинку напрямую
+                    if r.status == 200:  # flux отдаёт JSON с base64
+                        img = json.loads(data).get("result", {}).get("image")
+                        if img:
+                            logging.info("Фото Cloudflare: %d КБ", len(img) * 3 // 4096)
+                            return base64.b64decode(img)
+                    logging.warning("Cloudflare ответил %s: %s", r.status, data[:300])
+                    if r.status not in (429, 500, 502, 503, 504):
+                        return None
+        except Exception:
+            logging.exception("Ошибка Cloudflare")
+        await asyncio.sleep(5)
+    return None
+
+
 async def get_selfie(scene: str) -> bytes | None:
     """Своё фото из папки photos/, иначе генерация через Pollinations.ai."""
     own = [p for p in PHOTOS_DIR.glob("*")
@@ -386,6 +430,11 @@ async def get_selfie(scene: str) -> bytes | None:
     # сцена (с ракурсом) — сразу после стиля: генератор сильнее учитывает начало
     prompt = (f"{PHOTO_STYLE}, {scene}, {outfit}, {APPEARANCE}, fully clothed, "
               "same character, consistent face")
+    if CF_ACCOUNT_ID and CF_API_TOKEN:
+        img = await cloudflare_image(prompt)
+        if img:
+            return img
+        logging.warning("Cloudflare не сгенерировал фото, пробую Pollinations")
     q = urllib.parse.quote(prompt)
     params = (f"?width={PHOTO_W}&height={PHOTO_H}&nologo=true&private=true"
               f"&enhance=true&model={PHOTO_MODEL}"
