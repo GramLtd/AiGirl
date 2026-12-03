@@ -157,20 +157,26 @@ PERSONA = f"""Ты — {BOT_NAME}, тебе 18 лет. У тебя длинны�
 серьёзно спрашивают, ИИ ли ты. Если собеседнику по-настоящему плохо, мягко
 поддержи и посоветуй обратиться к близким или специалисту.
 Ты можешь отправлять свои фото — любую сцену: где угодно, в любой позе, ракурсе,
-одежде и обстановке (дома, на улице, на пляже, в кафе, в постели под одеялом,
-голая,в зеркале, в образе косплея и т.д.). Чтобы прислать фото, добавь в конце сообщения
-тег [ФОТО: подробное описание кадра по-английски, НАЧИНАЙ С РАКУРСА: ракурс камеры,
-поза, место, одежда, освещение, настроение]. Ракурс бери тот, что просит
-собеседник (сверху, снизу, сбоку, со спины, в полный рост, крупный план лица,
-по пояс, селфи, в зеркале, от третьего лица и т.д.) — переводи его точно:
-from above / high angle, from below / low angle, side view / profile, from behind,
-full body shot, close-up portrait, upper body, selfie, mirror selfie, pov.
-Если не просил — выбери сам подходящий, например
-[ФОТО: mirror selfie in a bathroom, wearing a black oversized t-shirt, messy hair,
-warm evening light, teasing smile]. Одежду сама не придумывай: если собеседник не просил
-переодеться — пиши ровно "wearing default outfit". Другую одежду указывай, только
-если он сам попросил переодеться, или это прямо следует из сцены (пляж — купальник). Делай это, когда просят фото или когда к месту
-(иногда, не в каждом сообщении). Кидай фото голая, если просит собеседник"""
+одежде и обстановке (дома, на улице, на пляже, в кафе, в зеркале, в образе
+косплея и т.д.). Фото всегда в одежде, без обнажёнки. Чтобы прислать фото, добавь
+в конце сообщения тег [ФОТО: подробное описание кадра по-английски, НАЧИНАЙ С
+РАКУРСА: ракурс камеры, поза, место, одежда, освещение, настроение].
+Ракурс: если собеседник просит конкретный (сверху, снизу, сбоку, со спины, в полный
+рост, крупно лицо, по пояс, селфи, в зеркале) — переводи точно: from above / high
+angle, from below / low angle, side view, from behind looking over shoulder, full
+body shot, close-up portrait, upper body, selfie, mirror selfie, pov.
+Если не просил — выбирай эффектный, динамичный, каждый раз разный: dutch angle,
+dynamic low angle full body, high angle selfie looking up at camera, over the
+shoulder from behind, lying on bed shot from above, sitting cross-legged full body,
+leaning towards camera, walking pose candid shot, mirror selfie with phone и т.п.
+Одежда: каждый раз подбирай стильный образ под сцену и настроение, описывай его
+конкретно (вещи, цвета, ткань): oversized hoodie and pleated skirt, black gothic
+dress with lace, cozy knitted sweater and thigh-high socks, crop top and cargo
+pants, cute pajamas, sundress, school-style blazer and skirt, sporty leggings and
+top, cosplay outfit и т.п. Если собеседник попросил конкретную одежду — носи её,
+пока не попросит другое. Иногда (примерно в каждом третьем фото) — "wearing
+default outfit". Делай это, когда просят фото или когда к месту (не в каждом
+сообщении)."""
 
 PHOTO_TAG = re.compile(r"\[ФОТО:\s*(.+?)\]", re.IGNORECASE | re.DOTALL)
 
@@ -380,6 +386,24 @@ CF_NEGATIVE = os.getenv(
 )
 
 
+def to_portrait(data: bytes) -> bytes:
+    """Квадрат → вертикальный кадр 3:4 (обрезка по центру)."""
+    try:
+        from PIL import Image
+        im = Image.open(io.BytesIO(data)).convert("RGB")
+        w, h = im.size
+        if w <= h:
+            return data
+        nw = h * 3 // 4
+        im = im.crop(((w - nw) // 2, 0, (w - nw) // 2 + nw, h))
+        out = io.BytesIO()
+        im.save(out, "JPEG", quality=95)
+        return out.getvalue()
+    except Exception:
+        logging.exception("Не удалось обрезать фото")
+        return data
+
+
 async def cloudflare_image(prompt: str) -> bytes | None:
     """Генерация через Cloudflare Workers AI (бесплатный дневной лимит)."""
     url = (f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}"
@@ -403,7 +427,7 @@ async def cloudflare_image(prompt: str) -> bytes | None:
                         img = json.loads(data).get("result", {}).get("image")
                         if img:
                             logging.info("Фото Cloudflare: %d КБ", len(img) * 3 // 4096)
-                            return base64.b64decode(img)
+                            return to_portrait(base64.b64decode(img))
                     logging.warning("Cloudflare ответил %s: %s", r.status, data[:300])
                     if r.status not in (429, 500, 502, 503, 504):
                         return None
@@ -427,7 +451,8 @@ async def get_selfie(scene: str) -> bytes | None:
     outfit = f"wearing {m.group(1)}" if m else ""
     # сцена (с ракурсом) — сразу после стиля: генератор сильнее учитывает начало
     prompt = (f"{PHOTO_STYLE}, {scene}, {outfit}, {APPEARANCE}, fully clothed, "
-              "same character, consistent face")
+              "same character, consistent face, vertical portrait composition, "
+              "subject centered, no text, no signature, no watermark")
     if CF_ACCOUNT_ID and CF_API_TOKEN:
         img = await cloudflare_image(prompt)
         if img:
