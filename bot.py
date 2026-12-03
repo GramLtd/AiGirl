@@ -431,6 +431,7 @@ async def cloudflare_image(prompt: str) -> bytes | None:
                             logging.info("Фото Cloudflare: %d КБ", len(img) * 3 // 4096)
                             return to_portrait(base64.b64decode(img))
                     logging.warning("Cloudflare ответил %s: %s", r.status, data[:300])
+                    logging.warning("Промпт: %s", body.get("prompt"))
                     if r.status not in (429, 500, 502, 503, 504):
                         return None
         except Exception:
