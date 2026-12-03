@@ -62,14 +62,14 @@ HISTORY_LIMIT = int(os.getenv("HISTORY_LIMIT", "20"))
 # Внешность — для генерации селфи (одна и та же, чтобы «она» была узнаваема)
 APPEARANCE = os.getenv(
     "APPEARANCE",
-    "adult anime woman, very beautiful face, long straight silky white hair with "
+    "adult woman, very beautiful face, long straight silky white hair with "
     "side bangs, small hair clip, bright blue eyes, small nose, soft blush, "
     "curvy hourglass figure",
 )
 # одежда по умолчанию — если в сцене не указана другая
 DEFAULT_OUTFIT = os.getenv(
     "DEFAULT_OUTFIT",
-    "white lace crop top, black shorts with white trim, white thigh-high stockings",
+    "white cropped tank top, light denim shorts, summer outfit",
 )
 PHOTOS_DIR = Path(os.getenv("PHOTOS_DIR", "photos"))  # свои фото, если есть
 PHOTO_SEED = int(os.getenv("PHOTO_SEED", "4242"))
@@ -80,12 +80,11 @@ PHOTO_H = int(os.getenv("PHOTO_H", "1536"))
 PHOTO_AS_FILE = os.getenv("PHOTO_AS_FILE", "0") == "1"  # слать без сжатия Telegram
 PHOTO_STYLE = os.getenv(
     "PHOTO_STYLE",
-    "3d anime style render, stylized 3d anime character like top modern anime games, "
-    "extremely beautiful face with soft anime features, large expressive eyes with "
-    "detailed iris and highlights, small nose, soft natural lips, smooth flawless skin "
-    "with subtle subsurface scattering, highly detailed silky hair strands, detailed "
-    "fabric textures, soft cinematic lighting, depth of field, sharp focus, "
-    "masterpiece, best quality",
+    "highly realistic semi-realistic portrait, photorealistic young woman with subtle "
+    "anime-inspired beauty, realistic proportions, realistic eyes of natural size, "
+    "natural skin texture with pores, soft natural makeup, realistic hair, shot on "
+    "a smartphone, natural daylight, shallow depth of field, sharp focus, 8k, "
+    "ultra detailed, beautiful",
 )
 
 # Пишет первой: часовой пояс, активные часы и пауза молчания (в часах)
@@ -171,7 +170,8 @@ body shot, close-up portrait, upper body, selfie, mirror selfie, pov.
 dynamic low angle full body, high angle selfie looking up at camera, over the
 shoulder from behind, lying on bed shot from above, sitting cross-legged full body,
 leaning towards camera, walking pose candid shot, mirror selfie with phone и т.п.
-Одежда: каждый раз подбирай стильный образ под сцену и настроение, описывай его
+Одежда: по умолчанию лёгкая летняя (топы, майки, шорты, мини-юбки, сарафаны,
+купальник на пляже). Каждый раз подбирай стильный образ под сцену и настроение, описывай его
 конкретно (вещи, цвета, ткань): oversized hoodie and pleated skirt, black gothic
 dress with lace, cozy knitted sweater and thigh-high socks, crop top and cargo
 pants, cute pajamas, sundress, school-style blazer and skirt, sporty leggings and
